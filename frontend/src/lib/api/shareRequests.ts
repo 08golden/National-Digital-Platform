@@ -12,7 +12,7 @@
  * snake_case — mapped explicitly below rather than relying on Supabase's
  * column aliasing so this stays readable.
  */
-import { ShareRequest } from '../../types';
+import { ShareRequest, ShareRequestDetails } from '../../types';
 import { supabase } from '../supabaseClient';
 
 function mapRow(row: any): ShareRequest {
@@ -28,6 +28,14 @@ function mapRow(row: any): ShareRequest {
     shareToken: row.share_token || undefined,
     reviewedBy: row.reviewed_by || undefined,
     reviewedAt: row.reviewed_at || undefined,
+    ownerId: row.owner_id || undefined,
+    // Rows from before owner-first approval have no owner step: treat as done.
+    ownerDecision: row.owner_decision ?? 'approved',
+    ownerNote: row.owner_note || undefined,
+    ownerReviewedAt: row.owner_reviewed_at || undefined,
+    overriddenOwner: row.overridden_owner || false,
+    requesterEmail: row.requester_email || undefined,
+    details: row.details || undefined,
   };
 }
 
@@ -63,8 +71,12 @@ export async function createShareRequest(
   contentTitle: string,
   requestedBy: string,
   requestedByName: string,
-  reason: string
+  reason: string,
+  details?: ShareRequestDetails
 ): Promise<ShareRequest> {
+  // The database fills in the owner and takes the requester's name/email from
+  // their account, and always starts the request pending — see
+  // 20261022000001_share_request_owner_approval.sql. Only the answers are ours.
   const { data, error } = await supabase
     .from('share_requests')
     .insert({
@@ -73,6 +85,7 @@ export async function createShareRequest(
       requested_by: requestedBy,
       requested_by_name: requestedByName,
       reason,
+      details: details ?? {},
       status: 'pending',
     })
     .select()
@@ -105,6 +118,25 @@ export async function rejectShareRequest(id: string, reviewedBy: string): Promis
       reviewed_by: reviewedBy,
       reviewed_at: new Date().toISOString(),
     })
+    .eq('id', id)
+    .select()
+    .single();
+  if (error) throw new Error(error.message);
+  return mapRow(data);
+}
+
+/**
+ * The content owner's decision. Only the owner of the item can do this, and
+ * only until an administrator has decided — the database enforces both.
+ */
+export async function ownerDecideShareRequest(
+  id: string,
+  decision: 'approved' | 'rejected',
+  note?: string
+): Promise<ShareRequest> {
+  const { data, error } = await supabase
+    .from('share_requests')
+    .update({ owner_decision: decision, owner_note: note?.trim() || null })
     .eq('id', id)
     .select()
     .single();

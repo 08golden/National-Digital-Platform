@@ -168,6 +168,8 @@ export const ContentDetails: React.FC<ContentDetailsProps> = ({
   const allowDownload = item.dataUseConsent?.allowDownload !== false;
   const allowSharing = item.dataUseConsent?.allowSharing !== false;
   const existingShareRequest = getRequestForContent(item.id);
+  // The share button stays clickable while a request is pending: opening it is how
+  // the requester sees which stage it has reached (content owner, then administrator).
 
   const handleDownload = async () => {
     if (!allowDownload || !resolvedUrl) return;
@@ -643,12 +645,18 @@ export const ContentDetails: React.FC<ContentDetailsProps> = ({
               {allowSharing && (
                 <button
                   onClick={() => setShowShareModal(true)}
-                  disabled={Boolean(existingShareRequest && existingShareRequest.status === 'pending')}
-                  className="w-full h-14 glass rounded-2xl font-bold flex items-center justify-center gap-3 hover:bg-white/10 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                  className={cn(
+                    'w-full h-14 px-4 glass rounded-2xl font-bold flex items-center justify-center gap-3 hover:bg-white/10 transition-all',
+                    existingShareRequest?.status === 'pending' && 'border border-amber-500/30 text-amber-300'
+                  )}
                 >
-                  <Share2 size={20} />
+                  <Share2 size={20} className="shrink-0" />
                   {existingShareRequest?.status === 'pending'
-                    ? 'Share Request Pending'
+                    ? existingShareRequest.ownerDecision === 'pending'
+                      ? 'Awaiting owner approval'
+                      : existingShareRequest.ownerDecision === 'approved'
+                      ? 'Awaiting admin sign-off'
+                      : 'Request under review'
                     : existingShareRequest?.status === 'approved'
                     ? 'View Share Link'
                     : 'Request Share Access'}

@@ -60,6 +60,27 @@ export interface ShareRequest {
   shareToken?: string;        // UUID set by admin on approval; build URL as /share/{shareToken}
   reviewedBy?: string;        // admin AppUser.id
   reviewedAt?: string;        // ISO timestamp
+  // Owner-first approval: the content owner decides first, then an admin signs off.
+  ownerId?: string;           // AppUser.id of whoever uploaded the item
+  ownerDecision: ShareRequestStatus;
+  ownerNote?: string;
+  ownerReviewedAt?: string;
+  overriddenOwner?: boolean;  // an admin approved without the owner's approval
+  requesterEmail?: string;    // taken from the account, not the form
+  details?: Partial<ShareRequestDetails>;
+}
+
+/** What the request form asks, kept for accountability. */
+export interface ShareRequestDetails {
+  affiliation: string;
+  country: string;
+  position: string;           // e.g. Student, Lecturer / academic, Researcher...
+  purposeCategory: string;    // e.g. Academic research, Teaching & education...
+  sharing: string;            // who the material will be shared with
+  commercial: boolean;        // any commercial use
+  ethicsReference?: string;   // ethical clearance / approval reference
+  referee?: string;           // supervisor or institutional contact
+  agreedToTerms: boolean;
 }
 
 // ---- our AppUser (real DB) ----

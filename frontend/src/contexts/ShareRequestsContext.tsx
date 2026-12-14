@@ -1,15 +1,20 @@
 import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
-import { ShareRequest } from '../types';
+import { ShareRequest, ShareRequestDetails } from '../types';
 import * as api from '../lib/api/shareRequests';
 import { useAuth } from './AuthContext';
 
 interface ShareRequestsContextValue {
   requests: ShareRequest[];
-  submitRequest: (contentId: string, contentTitle: string, reason: string) => Promise<void>;
+  submitRequest: (contentId: string, contentTitle: string, reason: string, details?: ShareRequestDetails) => Promise<void>;
   approveRequest: (id: string) => Promise<void>;
   rejectRequest: (id: string) => Promise<void>;
   getRequestForContent: (contentId: string) => ShareRequest | undefined;
   pendingCount: number;
+  /** Requests other people have made for items I uploaded. */
+  ownerQueue: ShareRequest[];
+  /** Of those, how many are waiting for my decision. */
+  ownerPendingCount: number;
+  decideAsOwner: (id: string, decision: 'approved' | 'rejected', note?: string) => Promise<void>;
 }
 
 const ShareRequestsContext = createContext<ShareRequestsContextValue>({} as ShareRequestsContextValue);
@@ -28,15 +33,23 @@ export const ShareRequestsProvider = ({ children }: { children: ReactNode }) => 
     refresh();
   }, [refresh]);
 
-  const submitRequest = async (contentId: string, contentTitle: string, reason: string) => {
-    if (!appUser) return;
+  const submitRequest = async (contentId: string, contentTitle: string, reason: string, details?: ShareRequestDetails) => {
+    // Never fail silently: returning here would let the form announce "Request
+    // Submitted" for something that was never sent.
+    if (!appUser) throw new Error('You need to be signed in to request access.');
     await api.createShareRequest(
       contentId,
       contentTitle,
       appUser.id,
       appUser.display_name || appUser.username,
-      reason
+      reason,
+      details
     );
+    await refresh();
+  };
+
+  const decideAsOwner = async (id: string, decision: 'approved' | 'rejected', note?: string) => {
+    await api.ownerDecideShareRequest(id, decision, note);
     await refresh();
   };
 
@@ -60,9 +73,16 @@ export const ShareRequestsProvider = ({ children }: { children: ReactNode }) => 
 
   const pendingCount = requests.filter(r => r.status === 'pending').length;
 
+  // Row-level security already limits what each person is sent; this narrows it
+  // to "someone else is asking for something I uploaded".
+  const ownerQueue = appUser
+    ? requests.filter(r => r.ownerId === appUser.id && r.requestedBy !== appUser.id)
+    : [];
+  const ownerPendingCount = ownerQueue.filter(r => r.status === 'pending' && r.ownerDecision === 'pending').length;
+
   return (
     <ShareRequestsContext.Provider
-      value={{ requests, submitRequest, approveRequest, rejectRequest, getRequestForContent, pendingCount }}
+      value={{ requests, submitRequest, approveRequest, rejectRequest, getRequestForContent, pendingCount, ownerQueue, ownerPendingCount, decideAsOwner }}
     >
       {children}
     </ShareRequestsContext.Provider>

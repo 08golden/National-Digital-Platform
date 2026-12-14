@@ -1,7 +1,7 @@
 // UserMenu.tsx
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { LogOut, Upload, Shield, ChevronDown, User } from 'lucide-react';
+import { LogOut, Upload, Shield, ChevronDown, User, Inbox } from 'lucide-react';
 import { AppUser } from '../types';
 
 interface UserMenuProps {
@@ -11,9 +11,12 @@ interface UserMenuProps {
   onOpenAdmin: () => void;
   hasPendingUsers: boolean;
   onOpenSettings?: () => void;
+  /** Open requests other people have made for this user's own content. */
+  onOpenRequests?: () => void;
+  requestsCount?: number;
 }
 
-export const UserMenu: React.FC<UserMenuProps> = ({ user, onLogout, onOpenUpload, onOpenAdmin, hasPendingUsers, onOpenSettings }) => {
+export const UserMenu: React.FC<UserMenuProps> = ({ user, onLogout, onOpenUpload, onOpenAdmin, hasPendingUsers, onOpenSettings, onOpenRequests, requestsCount = 0 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -36,8 +39,11 @@ export const UserMenu: React.FC<UserMenuProps> = ({ user, onLogout, onOpenUpload
         onClick={() => setIsOpen(!isOpen)}
         className="flex items-center gap-3 p-2 pr-4 glass rounded-full hover:bg-white/10 transition-all border border-white/5 group"
       >
-        <div className="w-9 h-9 bg-amber-500 rounded-full flex items-center justify-center text-black font-bold text-sm shadow-lg">
+        <div className="relative w-9 h-9 bg-amber-500 rounded-full flex items-center justify-center text-black font-bold text-sm shadow-lg">
           {initial}
+          {requestsCount > 0 && (
+            <span aria-label={`${requestsCount} access requests waiting`} className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-zinc-950 bg-red-500" />
+          )}
         </div>
         <span className="text-sm font-bold hidden md:block max-w-[120px] truncate">
           {displayName}
@@ -69,6 +75,21 @@ export const UserMenu: React.FC<UserMenuProps> = ({ user, onLogout, onOpenUpload
                 >
                   <Upload size={18} className="text-amber-500" />
                   Contribute Content
+                </button>
+              )}
+
+              {onOpenRequests && (user.role === 'admin' || user.role === 'contributor') && (
+                <button
+                  onClick={() => { onOpenRequests(); setIsOpen(false); }}
+                  className="w-full flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-white/5 transition-all text-sm font-bold"
+                >
+                  <Inbox size={18} className="text-amber-500" />
+                  Access Requests
+                  {requestsCount > 0 && (
+                    <span className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-500 px-1.5 text-[10px] font-black text-black">
+                      {requestsCount}
+                    </span>
+                  )}
                 </button>
               )}
 

@@ -19,9 +19,12 @@ import { getShareRequestByToken } from './lib/api/shareRequests';
 import { getContentItemById } from './lib/api/recordings';
 import { ContentDetails } from './components/ContentDetails';
 import { AboutPage } from './components/AboutPage';
+import { OwnerRequestsPanel } from './components/OwnerRequestsPanel';
+import { useShareRequests } from './contexts/ShareRequestsContext';
 
 export default function App() {
   const { appUser, signOut, loading } = useAuth();
+  const { ownerPendingCount } = useShareRequests();
   const [selectedLanguageId, setSelectedLanguageId] = useState('all');
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [showLibrary, setShowLibrary] = useState(false);
@@ -29,6 +32,7 @@ export default function App() {
   const [showAdminPanel, setShowAdminPanel] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showAbout, setShowAbout] = useState(false);
+  const [showOwnerRequests, setShowOwnerRequests] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [isLoaded, setIsLoaded] = useState(false);
   const [pendingApplications, setPendingApplications] = useState(0);
@@ -208,6 +212,8 @@ export default function App() {
                 onOpenAdmin={() => setShowAdminPanel(true)}
                 onOpenSettings={() => setShowSettings(true)}
                 hasPendingUsers={pendingApplications > 0}
+                onOpenRequests={() => setShowOwnerRequests(true)}
+                requestsCount={ownerPendingCount}
               />
             </div>
           </div>
@@ -246,6 +252,8 @@ export default function App() {
                 onOpenAdmin={() => setShowAdminPanel(true)}
                 onOpenSettings={() => setShowSettings(true)}
                 hasPendingUsers={pendingApplications > 0}
+                onOpenRequests={() => setShowOwnerRequests(true)}
+                requestsCount={ownerPendingCount}
               />
             </div>
           </div>
@@ -321,6 +329,7 @@ export default function App() {
           <UserSettings onClose={() => setShowSettings(false)} user={appUser} />
         )}
         {showAbout && <AboutPage onClose={() => setShowAbout(false)} />}
+        {showOwnerRequests && <OwnerRequestsPanel onClose={() => setShowOwnerRequests(false)} />}
       </AnimatePresence>
     </div>
   );
